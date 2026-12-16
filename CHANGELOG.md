@@ -1,5 +1,5 @@
 v5.5.0 (November 2026)
-  - No changes
+  - Support the newer GVM/OpenVAS XML report format (refs-based CVE/BID/xref, QoD, compliance) alongside the legacy format
 
 v5.4.0 (September 2026)
   - No changes

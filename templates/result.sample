@@ -12,6 +12,11 @@
     <xref>URL:http://secunia.com/advisories/48009, URL:http://www.pre-cert.de/advisories/PRE-SA-2012-01.txt, URL:http://www.oracle.com/technetwork/topics/security/javacpufeb2012-366318.html, URL:http://www.oracle.com/technetwork/java/javase/documentation/overview-142120.html, URL:http://www.oracle.com/technetwork/java/javase/documentation/overview-137139.html</xref>
   </nvt>
   <threat>High</threat>
+  <qod>
+    <value>80</value>
+    <type>remote_banner</type>
+  </qod>
+  <compliance>undefined</compliance>
   <description>
   Summary:
   This host is installed with Oracle Java SE JRE and is prone to

@@ -23,9 +23,10 @@ module OpenVAS
 
         # simple tags
         :port, :threat, :description, :original_threat, :notes, :overrides,
+        :compliance,
 
         # nested tags
-        :name, :cvss_base, :risk_factor, :cve, :bid, :xref,
+        :name, :cvss_base, :risk_factor, :cve, :bid, :xref, :qod,
 
         # fields inside :tags
         :summary, :info_gathered, :cvss_base_vector, :insight, :impact,
@@ -38,6 +39,29 @@ module OpenVAS
     def respond_to?(method, include_private=false)
       return true if supported_tags.include?(method.to_sym)
       super
+    end
+
+    # Newer OpenVAS/GVM reports (OMP v7+) no longer expose these as simple
+    # <cve>/<bid> tags under <nvt>. Instead they list them inside
+    # <nvt><refs><ref type="cve" id="..."/></refs></nvt>. We fall back to the
+    # <refs> collection when the simple tag isn't present so both old and new
+    # report formats keep working.
+    def cve
+      nvt_tag_text(:cve) || nvt_refs_of_type('cve')
+    end
+
+    def bid
+      nvt_tag_text(:bid) || nvt_refs_of_type('bid')
+    end
+
+    def xref
+      nvt_tag_text(:xref) || nvt_refs_excluding('cve', 'bid')
+    end
+
+    # <qod> (Quality of Detection) is only present in newer report formats.
+    def qod
+      tag = @xml.at_xpath('./qod/value')
+      tag ? tag.text : nil
     end
 
     # This method is invoked by Ruby when a method that is not defined in this
@@ -81,7 +105,7 @@ module OpenVAS
       end
 
 
-      # nested tags: :name, :cvss_base, :risk_factor, :cve, :bid, :xref,
+      # nested tags: :name, :cvss_base, :risk_factor, :qod,
       tag = @xml.at_xpath("./nvt/#{method_name}")
       if tag
         return tag.text
@@ -92,11 +116,43 @@ module OpenVAS
         return description_fields[method]
       end
 
+      # newer report formats expose the solution type as an attribute of the
+      # <solution> tag instead of (or in addition to) the solution_type= entry
+      # inside :tags
+      if method == :solution_type
+        solution_tag = @xml.at_xpath('./nvt/solution')
+        return solution_tag[:type] if solution_tag && solution_tag[:type].present?
+      end
+
       # nothing found, the tag is valid but not present in this ReportItem
       return nil
     end
 
     private
+
+    # Looks up a tag that is a direct child of <nvt>, e.g. <nvt><cve>...</cve></nvt>.
+    # This is how older OpenVAS report formats expose :cve, :bid and :xref.
+    def nvt_tag_text(method)
+      tag = @xml.at_xpath("./nvt/#{method}")
+      tag ? tag.text : nil
+    end
+
+    # Collects the ids of <nvt><refs><ref type="..." id="..."/></refs></nvt>
+    # entries matching the given type (e.g. 'cve', 'bid').
+    def nvt_refs_of_type(type)
+      refs = @xml.xpath("./nvt/refs/ref[@type='#{type}']").map { |ref| ref[:id] }
+      refs.empty? ? nil : refs.join(', ')
+    end
+
+    # Collects the remaining <nvt><refs><ref/></refs></nvt> entries (e.g.
+    # 'url', 'dfn-cert', 'cert-bund'), formatted the same way the legacy
+    # <xref> tag used to (e.g. "URL:https://...").
+    def nvt_refs_excluding(*types)
+      refs = @xml.xpath('./nvt/refs/ref').reject { |ref| types.include?(ref[:type]) }
+      return nil if refs.empty?
+      refs.map { |ref| "#{ref[:type].to_s.upcase}:#{ref[:id]}" }.join(', ')
+    end
+
     # This method parses the <description> tag of the <result> entry and
     # extracts the available fields, in a similar way to what Note#fields
     # does.

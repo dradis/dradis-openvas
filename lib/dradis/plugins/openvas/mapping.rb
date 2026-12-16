@@ -19,6 +19,7 @@ module Dradis::Plugins::OpenVAS
     SOURCE_FIELDS = {
       evidence: [
         'evidence.port',
+        'evidence.qod',
         'evidence.description'
       ],
       result: [
@@ -27,6 +28,7 @@ module Dradis::Plugins::OpenVAS
         'result.original_threat',
         'result.notes',
         'result.overrides',
+        'result.compliance',
         'result.name',
         'result.cvss_base',
         'result.cvss_base_vector',

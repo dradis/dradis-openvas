@@ -6,7 +6,7 @@ The OpenVAS add-on enables users to upload OpenVAS XML files to create a structu
 
 The add-on requires [Dradis CE](https://dradis.com/ce/) > 3.0, or [Dradis Pro](https://dradis.com/).
 
-The add-on supports OpenVAS v6 and v7 output.
+The add-on supports OpenVAS v6 and v7 output, as well as the newer Greenbone Vulnerability Management (GVM) XML report format.
 
 
 ## More information
