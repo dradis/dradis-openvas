@@ -22,7 +22,10 @@ module Dradis::Plugins::OpenVAS
       # is common across all fields for a given template (and meaningless).
       _, name = field.split('.')
 
-      @openvas_object.try(name) || 'n/a'
+      # Some tags are present but empty (e.g. <notes/>, <overrides/>), so we
+      # can't rely on a plain nil check here -- #present? also catches ''.
+      field_value = @openvas_object.try(name)
+      field_value.present? ? field_value : 'n/a'
     end
 
     private
