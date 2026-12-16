@@ -3,12 +3,14 @@ module Dradis::Plugins::OpenVAS
     DEFAULT_MAPPING = {
       evidence: {
         'Port' => '{{ openvas[evidence.port] }}',
+        'QoD' => '{{ openvas[evidence.qod] }}',
         'Description' => '{{ openvas[evidence.description] }}'
       },
       result: {
         'Title' => '{{ openvas[result.name] }}',
         'CVSSv2' => '{{ openvas[result.cvss_base] }}',
         'AffectedSoftware' => '{{ openvas[result.affected_software] }}',
+        'Compliance' => '{{ openvas[result.compliance] }}',
         'Description' => '{{ openvas[result.summary] }}',
         'Recommendation' => '{{ openvas[result.solution] }}',
         'References' => "CVE: {{ openvas[result.cve] }}\nCVSS Vector: {{ cvss_base_vector }}\nBID: {{ openvas[result.bid] }}\nOther: {{ openvas[result.xref] }}",
