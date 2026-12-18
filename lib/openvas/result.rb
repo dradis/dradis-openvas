@@ -8,6 +8,11 @@ module OpenVAS
   # Instead of providing separate methods for each supported property we rely
   # on Ruby's #method_missing to do most of the work.
   class Result
+    # Tags whose value isn't the text of the tag itself, but of a nested
+    # element (e.g. <qod><value>80</value><type>...</type></qod>).
+    NESTED_VALUE_PATHS = {
+      qod: './qod/value'
+    }.freeze
 
     # Accepts an XML node from Nokogiri::XML.
     def initialize(xml_node)
@@ -39,29 +44,6 @@ module OpenVAS
     def respond_to?(method, include_private=false)
       return true if supported_tags.include?(method.to_sym)
       super
-    end
-
-    # Newer OpenVAS/GVM reports (OMP v7+) no longer expose these as simple
-    # <cve>/<bid> tags under <nvt>. Instead they list them inside
-    # <nvt><refs><ref type="cve" id="..."/></refs></nvt>. We fall back to the
-    # <refs> collection when the simple tag isn't present so both old and new
-    # report formats keep working.
-    def cve
-      nvt_tag_text(:cve) || nvt_refs_of_type('cve')
-    end
-
-    def bid
-      nvt_tag_text(:bid) || nvt_refs_of_type('bid')
-    end
-
-    def xref
-      nvt_tag_text(:xref) || nvt_refs_excluding('cve', 'bid')
-    end
-
-    # <qod> (Quality of Detection) is only present in newer report formats.
-    def qod
-      tag = @xml.at_xpath('./qod/value')
-      tag ? tag.text : nil
     end
 
     # This method is invoked by Ruby when a method that is not defined in this
@@ -96,6 +78,10 @@ module OpenVAS
       # return @xml.attributes[method_name].value if @xml.attributes.key?(method_name)
       method_name = method.to_s
 
+      # tags whose value lives in a nested element: :qod
+      if NESTED_VALUE_PATHS.key?(method)
+        return @xml.at_xpath(NESTED_VALUE_PATHS[method])&.text.presence
+      end
 
       # first we try the children tags: :threat, :description, :original_threat,
       # :notes, :overrides
@@ -105,11 +91,13 @@ module OpenVAS
       end
 
 
-      # nested tags: :name, :cvss_base, :risk_factor, :qod,
+      # nested tags: :name, :cvss_base, :risk_factor, :cve, :bid, :xref
       tag = @xml.at_xpath("./nvt/#{method_name}")
-      if tag
-        return tag.text
-      end
+      return tag.text if tag&.text.present?
+
+      # newer report formats no longer expose :cve, :bid and :xref as simple
+      # tags under <nvt>, they list them inside <nvt><refs> instead
+      return references[method] if %i[cve bid xref].include?(method)
 
       # fields inside :description
       if description_fields.key?(method)
@@ -130,27 +118,29 @@ module OpenVAS
 
     private
 
-    # Looks up a tag that is a direct child of <nvt>, e.g. <nvt><cve>...</cve></nvt>.
-    # This is how older OpenVAS report formats expose :cve, :bid and :xref.
-    def nvt_tag_text(method)
-      tag = @xml.at_xpath("./nvt/#{method}")
-      tag ? tag.text : nil
-    end
+    # Groups the <nvt><refs><ref type="..." id="..."/></refs></nvt> entries
+    # of newer report formats into :cve, :bid and :xref. Any other ref type
+    # (e.g. 'url', 'dfn-cert', 'cert-bund') goes into :xref, formatted the same
+    # way the legacy <xref> tag used to be (e.g. "URL:https://...").
+    def references
+      @references ||= begin
+        refs = { cve: [], bid: [], xref: [] }
 
-    # Collects the ids of <nvt><refs><ref type="..." id="..."/></refs></nvt>
-    # entries matching the given type (e.g. 'cve', 'bid').
-    def nvt_refs_of_type(type)
-      refs = @xml.xpath("./nvt/refs/ref[@type='#{type}']").map { |ref| ref[:id] }
-      refs.empty? ? nil : refs.join(', ')
-    end
+        @xml.xpath('./nvt/refs/ref').each do |ref|
+          next if ref[:id].blank?
 
-    # Collects the remaining <nvt><refs><ref/></refs></nvt> entries (e.g.
-    # 'url', 'dfn-cert', 'cert-bund'), formatted the same way the legacy
-    # <xref> tag used to (e.g. "URL:https://...").
-    def nvt_refs_excluding(*types)
-      refs = @xml.xpath('./nvt/refs/ref').reject { |ref| types.include?(ref[:type]) }
-      return nil if refs.empty?
-      refs.map { |ref| "#{ref[:type].to_s.upcase}:#{ref[:id]}" }.join(', ')
+          case ref[:type]
+          when 'cve'
+            refs[:cve] << ref[:id]
+          when 'bid'
+            refs[:bid] << ref[:id]
+          else
+            refs[:xref] << "#{ref[:type].to_s.upcase}:#{ref[:id]}"
+          end
+        end
+
+        refs.transform_values { |values| values.join(', ').presence }
+      end
     end
 
     # This method parses the <description> tag of the <result> entry and
