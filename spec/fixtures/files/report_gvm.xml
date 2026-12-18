@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<report content_type="text/xml" extension="xml" id="2c39bdeb-188b-4a93-9729-5a661a3e0ac1" format_id="a994b278-1f62-11e1-96ac-406186ea4fc5">
+  <owner><name>admin</name></owner>
+  <name>2026-12-01T12:56:32Z</name>
+  <creation_time>2026-12-01T12:56:32Z</creation_time>
+  <report id="2c39bdeb-188b-4a93-9729-5a661a3e0ac1">
+    <gmp><version>22.8</version></gmp>
+    <scan_run_status>Done</scan_run_status>
+    <hosts><count>1</count></hosts>
+    <results max="-1" start="1">
+      <result id="f44495a2-2ee6-4ad4-8011-e9ec69a54ece">
+        <name>TCP Timestamps Information Disclosure</name>
+        <owner><name>admin</name></owner>
+        <modification_time>2026-12-01T13:52:21Z</modification_time>
+        <creation_time>2026-12-01T13:52:21Z</creation_time>
+        <host>10.10.10.10<asset asset_id="6bdff458-a5c6-4484-9080-a653bc32151a"></asset><hostname>www.example.com</hostname></host>
+        <port>general/tcp</port>
+        <nvt oid="1.3.6.1.4.1.25623.1.0.80091">
+          <type>nvt</type>
+          <name>TCP Timestamps Information Disclosure</name>
+          <family>General</family>
+          <cvss_base>2.6</cvss_base>
+          <severities score="2.6">
+            <severity type="cvss_base_v2">
+              <date>2008-10-24T21:33:44Z</date>
+              <score>2.6</score>
+              <value>AV:N/AC:H/Au:N/C:P/I:N/A:N</value>
+            </severity>
+          </severities>
+          <tags>cvss_base_vector=AV:N/AC:H/Au:N/C:P/I:N/A:N|summary=The remote host implements TCP timestamps and therefore allows
+to compute the uptime.|insight=The remote host implements TCP timestamps, as defined by
+RFC1323/RFC7323.|affected=TCP implementations that implement RFC1323/RFC7323.|impact=A side effect of this feature is that the uptime of the remote
+host can sometimes be computed.|solution=To disable TCP timestamps on linux add the line
+'net.ipv4.tcp_timestamps = 0' to /etc/sysctl.conf.|vuldetect=Special IP packets are forged and sent with a little delay in
+between to the target IP.|solution_type=Mitigation</tags>
+          <solution type="Mitigation">To disable TCP timestamps on linux add the line
+'net.ipv4.tcp_timestamps = 0' to /etc/sysctl.conf.</solution>
+          <refs>
+            <ref type="url" id="https://datatracker.ietf.org/doc/html/rfc1323"/>
+            <ref type="url" id="https://datatracker.ietf.org/doc/html/rfc7323"/>
+          </refs>
+        </nvt>
+        <scan_nvt_version>2023-12-15T16:10:08Z</scan_nvt_version>
+        <threat>Low</threat>
+        <severity>2.6</severity>
+        <qod>
+          <value>80</value>
+          <type></type>
+        </qod>
+        <description>It was detected that the host implements RFC1323/RFC7323.
+
+The following timestamps were retrieved with a delay of 1 seconds in-between:
+Packet 1: 138618971
+Packet 2: 2862001582
+</description>
+        <original_threat>Low</original_threat>
+        <original_severity>2.6</original_severity>
+        <compliance>undefined</compliance>
+      </result>
+    </results>
+  </report>
+</report>

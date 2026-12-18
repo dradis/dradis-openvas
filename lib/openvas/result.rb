@@ -8,6 +8,11 @@ module OpenVAS
   # Instead of providing separate methods for each supported property we rely
   # on Ruby's #method_missing to do most of the work.
   class Result
+    # Tags whose value isn't the text of the tag itself, but of a nested
+    # element (e.g. <qod><value>80</value><type>...</type></qod>).
+    NESTED_VALUE_PATHS = {
+      qod: './qod/value'
+    }.freeze
 
     # Accepts an XML node from Nokogiri::XML.
     def initialize(xml_node)
@@ -23,9 +28,10 @@ module OpenVAS
 
         # simple tags
         :port, :threat, :description, :original_threat, :notes, :overrides,
+        :compliance,
 
         # nested tags
-        :name, :cvss_base, :risk_factor, :cve, :bid, :xref,
+        :name, :cvss_base, :risk_factor, :cve, :bid, :xref, :qod,
 
         # fields inside :tags
         :summary, :info_gathered, :cvss_base_vector, :insight, :impact,
@@ -72,6 +78,10 @@ module OpenVAS
       # return @xml.attributes[method_name].value if @xml.attributes.key?(method_name)
       method_name = method.to_s
 
+      # tags whose value lives in a nested element: :qod
+      if NESTED_VALUE_PATHS.key?(method)
+        return @xml.at_xpath(NESTED_VALUE_PATHS[method])&.text.presence
+      end
 
       # first we try the children tags: :threat, :description, :original_threat,
       # :notes, :overrides
@@ -81,15 +91,25 @@ module OpenVAS
       end
 
 
-      # nested tags: :name, :cvss_base, :risk_factor, :cve, :bid, :xref,
+      # nested tags: :name, :cvss_base, :risk_factor, :cve, :bid, :xref
       tag = @xml.at_xpath("./nvt/#{method_name}")
-      if tag
-        return tag.text
-      end
+      return tag.text if tag&.text.present?
+
+      # newer report formats no longer expose :cve, :bid and :xref as simple
+      # tags under <nvt>, they list them inside <nvt><refs> instead
+      return references[method] if %i[cve bid xref].include?(method)
 
       # fields inside :description
       if description_fields.key?(method)
         return description_fields[method]
+      end
+
+      # newer report formats expose the solution type as an attribute of the
+      # <solution> tag instead of (or in addition to) the solution_type= entry
+      # inside :tags
+      if method == :solution_type
+        solution_tag = @xml.at_xpath('./nvt/solution')
+        return solution_tag[:type] if solution_tag && solution_tag[:type].present?
       end
 
       # nothing found, the tag is valid but not present in this ReportItem
@@ -97,6 +117,32 @@ module OpenVAS
     end
 
     private
+
+    # Groups the <nvt><refs><ref type="..." id="..."/></refs></nvt> entries
+    # of newer report formats into :cve, :bid and :xref. Any other ref type
+    # (e.g. 'url', 'dfn-cert', 'cert-bund') goes into :xref, formatted the same
+    # way the legacy <xref> tag used to be (e.g. "URL:https://...").
+    def references
+      @references ||= begin
+        refs = { cve: [], bid: [], xref: [] }
+
+        @xml.xpath('./nvt/refs/ref').each do |ref|
+          next if ref[:id].blank?
+
+          case ref[:type]
+          when 'cve'
+            refs[:cve] << ref[:id]
+          when 'bid'
+            refs[:bid] << ref[:id]
+          else
+            refs[:xref] << "#{ref[:type].to_s.upcase}:#{ref[:id]}"
+          end
+        end
+
+        refs.transform_values { |values| values.join(', ').presence }
+      end
+    end
+
     # This method parses the <description> tag of the <result> entry and
     # extracts the available fields, in a similar way to what Note#fields
     # does.
